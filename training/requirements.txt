@@ -1,0 +1,8 @@
+torch>=2.2.0
+datasets>=2.18.0
+transformers>=4.40.0
+wandb>=0.16.0
+loguru>=0.7.0
+
+# optional — enables Flash Attention 2 (requires CUDA + build tools)
+# flash-attn>=2.8.3
