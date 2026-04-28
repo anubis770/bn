@@ -1,0 +1,27 @@
+mport torch
+import torch.nn.functional as F
+
+class V4AuxLossFreeRouter(torch.nn.Module):
+    def __init__(self, d_model, num_experts, top_k=2):
+        super().__init__()
+        self.gate = torch.nn.Linear(d_model, num_experts, bias=False)
+        self.top_k = top_k
+        # V4 uses a learnable bias to balance experts WITHOUT auxiliary loss
+        self.register_buffer("expert_bias", torch.zeros(num_experts))
+
+    def forward(self, x):
+        logits = self.gate(x)
+        # Apply the V4 balancing bias
+        adjusted_logits = logits + self.expert_bias
+        
+        # Get top-k experts
+        scores, indices = torch.topk(adjusted_logits, self.top_k, dim=-1)
+        weights = F.softmax(scores, dim=-1)
+        
+        # Update bias in-place (simplified V4 logic)
+        # This prevents loss spikes by balancing outside the backprop
+        with torch.no_grad():
+            usage = torch.histc(indices.float(), bins=len(self.expert_bias), min=0, max=len(self.expert_bias)-1)
+            self.expert_bias -= (usage - usage.mean()) * 0.001 
+            
+        return weights, indices
